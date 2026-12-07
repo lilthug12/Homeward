@@ -133,25 +133,31 @@ function homeView() {
   const inflight = ME.transfers.find(isInFlight);
   return `
   <div class="top"><div class="logo"><i>${IC.logo}</i>Homeward</div><button class="avatar" data-tab2="me">${initials(ME.user.name)}</button></div>
-  <p class="sub">Hi ${esc(ME.user.name.split(" ")[0])} 👋</p>
-  <h1 style="margin-bottom:16px">Who are we sending to today?</h1>
-  ${ME.user.kycLevel < 1 ? `<div class="card" style="margin-bottom:14px;border-color:#f3d39a;background:#fffaf0"><div class="row between"><div><div style="font-weight:700;font-size:14px">Complete demo verification</div><div class="note">Demo step only. No identity checks take place.</div></div><button class="btn sm" id="kyc-start">Verify</button></div></div>` : ""}
-  <div class="card hero">
-    <div class="row between"><span class="sub">Quick quote</span>${ME.user.firstFree ? '<span class="pill" style="background:#f2a93b;color:#3a2600">Demo quote</span>' : ""}</div>
-    <div style="font-size:30px;font-weight:800;letter-spacing:-.6px;margin:6px 0 2px">${fmt(q.amt)} → ${fmt(q.receive, q.cur)}</div>
-    <div class="sub">1 USD = ${q.rate.toLocaleString()} ${q.cur} · ${C(draft.country).flag} ${C(draft.country).name}</div>
-    <button class="btn" style="background:#fff;color:var(--brand);margin-top:16px" data-go-send>Explore demo</button>
-  </div>
-  ${inflight ? `<h2>In progress</h2><button class="card li" data-tx="${inflight.id}"><div class="ic">${initials(inflight.recName)}</div><div><div class="t">${esc(inflight.recName)}</div><div class="d">${inflight.state === "payment_pending" ? "Demo processing" : STATUSES[inflight.stage] + "…"}</div></div><div class="r"><div class="t">${fmt(inflight.receive, inflight.cur)}</div><span class="pill warn">Tracking</span></div></button>` : ""}
-  <h2>Repeat demo</h2>
-  <div class="chips">
-    <button class="chip add" data-add-rec><div class="ic">+</div>New</button>
-    ${ME.recipients.map((r) => `<button class="chip" data-quick="${r.id}"><div class="ic">${initials(r.name)}</div>${esc(r.name.split(" ")[0])} ${C(r.country).flag}</button>`).join("")}
-  </div>
-  <h2>Today's rates</h2>
-  <div class="card list">${["KE", "NG", "PH", "MX", "GH"].map((c) => `<div class="li"><span class="flag">${C(c).flag}</span><div><div class="t">${C(c).name}</div><div class="d">${C(c).cur}</div></div><div class="r"><div class="t">${rate(c).toLocaleString()}</div><div class="d">per $1</div></div></div>`).join("")}</div>
-  ${ME.transfers.length ? `<h2>Recent</h2><div class="card list">${ME.transfers.slice(0, 3).map(txRow).join("")}</div>` : ""}
-  <div class="card" style="margin-top:20px;background:var(--brand-soft);border:none"><div class="row between"><div><div style="font-weight:700">Give $20, get $20</div><div class="note">Invite a friend with code <b>${ME.user.referral}</b></div></div><button class="btn sm" data-copy="${ME.user.referral}">Copy</button></div></div>`;
+  <p class="sub">Welcome back, ${esc(ME.user.name.split(" ")[0])} 👋</p>
+  <h1 style="margin-bottom:20px">Your Homeward dashboard</h1>
+  ${ME.user.kycLevel < 1 ? `<div class="card" style="margin-bottom:18px;border-color:#f3d39a;background:#fffaf0"><div class="row between"><div><div style="font-weight:700;font-size:14px">Complete demo verification</div><div class="note">Demo step only. No identity checks take place.</div></div><button class="btn sm" id="kyc-start">Verify</button></div></div>` : ""}
+  <div class="dashboard-grid">
+    <div class="dashboard-panel">
+      <div class="card hero">
+        <div class="row between"><span class="sub">Your quick demo quote</span>${ME.user.firstFree ? '<span class="pill" style="background:#f2a93b;color:#3a2600">Demo quote</span>' : ""}</div>
+        <div style="font-size:30px;font-weight:800;letter-spacing:-.6px;margin:8px 0 2px">${fmt(q.amt)} → ${fmt(q.receive, q.cur)}</div>
+        <div class="sub">1 USD = ${q.rate.toLocaleString()} ${q.cur} · ${C(draft.country).flag} ${C(draft.country).name}</div>
+        <button class="btn" style="background:#fff;color:var(--brand);margin-top:16px" data-go-send>Explore demo</button>
+      </div>
+      ${inflight ? `<h2>Demo in progress</h2><button class="card li" data-tx="${inflight.id}"><div class="ic">${initials(inflight.recName)}</div><div><div class="t">${esc(inflight.recName)}</div><div class="d">${inflight.state === "payment_pending" ? "Demo processing" : STATUSES[inflight.stage] + "…"}</div></div><div class="r"><div class="t">${fmt(inflight.receive, inflight.cur)}</div><span class="pill warn">Tracking</span></div></button>` : ""}
+      <h2>Recipient shortcuts</h2>
+      <div class="chips">
+        <button class="chip add" data-add-rec><div class="ic">+</div>New</button>
+        ${ME.recipients.map((r) => `<button class="chip" data-quick="${r.id}"><div class="ic">${initials(r.name)}</div>${esc(r.name.split(" ")[0])} ${C(r.country).flag}</button>`).join("")}
+      </div>
+    </div>
+    <div class="dashboard-panel">
+      <h2 style="margin-top:0">Today's example rates</h2>
+      <div class="card list">${["KE", "NG", "PH", "MX", "GH"].map((c) => `<div class="li"><span class="flag">${C(c).flag}</span><div><div class="t">${C(c).name}</div><div class="d">${C(c).cur}</div></div><div class="r"><div class="t">${rate(c).toLocaleString()}</div><div class="d">per $1</div></div></div>`).join("")}</div>
+      ${ME.transfers.length ? `<h2>Recent demo activity</h2><div class="card list">${ME.transfers.slice(0, 3).map(txRow).join("")}</div>` : `<div class="card empty">Your recent demo activity will appear here.</div>`}
+      <div class="card" style="margin-top:20px;background:var(--brand-soft);border:none"><div class="row between"><div><div style="font-weight:700">Give $20, get $20</div><div class="note">Invite a friend with code <b>${ME.user.referral}</b></div></div><button class="btn sm" data-copy="${ME.user.referral}">Copy</button></div></div>
+    </div>
+  </div>`;
 }
 function statePill(t) {
   return { cancelled: '<span class="pill grey">Cancelled</span>', failed: '<span class="pill grey" style="color:var(--danger)">Failed</span>', delivered: '<span class="pill">Delivered</span>' }[t.state] || '<span class="pill warn">In progress</span>';
