@@ -1,7 +1,7 @@
 {
   "name": "homeward",
   "version": "1.0.0",
-  "description": "Send-money-home app: Node backend + Stripe payments",
+  "description": "Homeward — PostgreSQL-backed demo application",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

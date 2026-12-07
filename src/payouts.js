@@ -1,18 +1,14 @@
 // Payout provider adapter.
 //
-// This is where money actually reaches the recipient. In production you plug in a
-// licensed payout partner here (examples of the kind of company: Thunes, TerraPay,
-// dLocal, Onafriq, or a direct M-Pesa/bank integration). Each exposes roughly:
-//   createPayout(details) -> partner id
-//   webhook or polling     -> status updates
-//
-// MockPayoutProvider simulates that lifecycle on a timer so the whole app works end to end.
+// Demo-only payout simulator.
+// It creates fictional IDs and advances fictional statuses on a timer.
+// It does not connect to banks, mobile-money services, or payout providers.
 
-const STAGES = ["Payment received", "Compliance check", "Sent to partner", "Delivered"];
+const STAGES = ["Demo started", "Demo status check", "Demo processing", "Demo completed"];
 
 class MockPayoutProvider {
   name = "mock";
-  // seconds after payment when each stage is reached
+  // Seconds after the demo starts when each fictional stage is reached.
   schedule = [0, 6, 16, 32];
 
   async createPayout(transfer) {

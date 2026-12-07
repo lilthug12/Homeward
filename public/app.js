@@ -1,7 +1,6 @@
-/* Homeward front end — talks to the backend API; Stripe handles card/bank entry. */
+/* Homeward front end — fictional demo experience only. */
 let CFG = null;            // /api/config
 let ME = null;             // /api/me
-let stripe = null;
 let tab = "home";
 let draft = newDraft();
 let actFilter = "all";
@@ -11,7 +10,7 @@ function newDraft() { return { amount: 200, country: "KE", method: null, recipie
 function loadLocal() { try { return JSON.parse(localStorage.getItem("hw_local")) || { alerts: [], notif: true }; } catch { return { alerts: [], notif: true }; } }
 function saveLocal() { try { localStorage.setItem("hw_local", JSON.stringify(local)); } catch {} }
 
-const STATUSES = ["Payment received", "Compliance check", "Sent to partner", "Delivered"];
+const STATUSES = ["Demo started", "Demo status check", "Simulated destination", "Demo completed"];
 
 /* ---------------- API ---------------- */
 async function api(method, path, body) {
@@ -100,27 +99,30 @@ function render() {
 function authView() {
   return `<div class="auth">
   <div class="hero-art"><svg viewBox="0 0 300 160"><circle cx="60" cy="80" r="34" fill="#14896a"/><circle cx="240" cy="80" r="34" fill="#f2a93b"/><path d="M98 80 C150 20, 150 140, 202 80" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="6 7"/><text x="60" y="88" text-anchor="middle" font-size="24" fill="#fff">🇺🇸</text><text x="240" y="88" text-anchor="middle" font-size="24">🏡</text></svg></div>
-  <h1>Send money home.<br>Fast, fair, no surprises.</h1>
-  <p class="sub" style="margin:8px 0 24px">Great rates to 12 countries. Your first transfer is fee-free.</p>
-  <div class="field"><label>Full legal name <span class="note">(new accounts)</span></label><input id="a-name" placeholder="As it appears on your ID" autocomplete="name"></div>
-  <div class="field"><label>Email</label><input id="a-email" type="email" placeholder="you@example.com" autocomplete="email"></div>
-  <div class="field"><label>Mobile number</label><input id="a-phone" type="tel" placeholder="(555) 123-4567" autocomplete="tel"></div>
-  <button class="btn" id="a-go" style="margin-top:8px">Continue</button>
-  <p class="note" style="margin-top:14px;text-align:center">Already have an account? Just enter your email.</p>
+  <h1>Explore Homeward.<br>Demo mode only.</h1>
+  <p class="sub" style="margin:8px 0 24px">Try the app with fictional information. No real payments or transfers take place.</p>
+  <div class="field"><label>Demo email</label><input id="a-email" type="email" placeholder="demo@example.com"></div>
+  <button class="btn" id="a-go" style="margin-top:8px">Continue demo</button>
+  <p class="note" style="margin-top:14px;text-align:center">Use a fictional email address. Do not enter personal information.</p>
 </div>`;
 }
 function bindAuth() {
   $("#a-go").onclick = () => guarded($("#a-go"), async () => {
     const email = $("#a-email").value.trim();
-    const r = await api("POST", "/api/auth/start", { name: $("#a-name").value, email, phone: $("#a-phone").value });
+    const r = await api("POST", "/api/auth/start", {
+      name: "Demo User",
+      email
+    });
     busy($("#a-go"), false);
-    openSheet(`<h2 style="margin-top:0">Enter your code</h2><p class="sub" style="margin-bottom:16px">We sent a 6-digit code.${r.channel === "sms" ? ` It was sent to your phone.` : r.channel === "email" ? ` It was sent to ${esc(email)}.` : r.devCode ? ` <br><span class="pill warn" style="margin-top:8px">Dev mode code: ${r.devCode}</span>` : ""}</p>
-      <div class="field"><input id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" style="text-align:center;font-size:24px;letter-spacing:8px"></div>
-      <button class="btn" id="otp-go">Verify</button>`);
+    openSheet(`<h2 style="margin-top:0">Demo sign-in code</h2>
+      <p class="sub" style="margin-bottom:16px">No email or text message is sent. Use this temporary demo code:</p>
+      <div class="pill warn" style="margin-bottom:14px">${esc(r.devCode || "")}</div>
+      <div class="field"><input id="otp" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="text-align:center;font-size:24px;letter-spacing:8px"></div>
+      <button class="btn" id="otp-go">Verify demo code</button>`);
     $("#otp").focus();
     $("#otp-go").onclick = () => guarded($("#otp-go"), async () => {
       ME = await api("POST", "/api/auth/verify", { email, code: $("#otp").value });
-      closeSheet(); tab = "home"; render(); toast("Welcome, " + ME.user.name.split(" ")[0] + "!");
+      closeSheet(); tab = "home"; render(); toast("Demo sign-in complete");
     });
   });
 }
@@ -133,15 +135,15 @@ function homeView() {
   <div class="top"><div class="logo"><i>${IC.logo}</i>Homeward</div><button class="avatar" data-tab2="me">${initials(ME.user.name)}</button></div>
   <p class="sub">Hi ${esc(ME.user.name.split(" ")[0])} 👋</p>
   <h1 style="margin-bottom:16px">Who are we sending to today?</h1>
-  ${ME.user.kycLevel < 1 ? `<div class="card" style="margin-bottom:14px;border-color:#f3d39a;background:#fffaf0"><div class="row between"><div><div style="font-weight:700;font-size:14px">Verify your identity</div><div class="note">Required by law before your first transfer.</div></div><button class="btn sm" id="kyc-start">Verify</button></div></div>` : ""}
+  ${ME.user.kycLevel < 1 ? `<div class="card" style="margin-bottom:14px;border-color:#f3d39a;background:#fffaf0"><div class="row between"><div><div style="font-weight:700;font-size:14px">Complete demo verification</div><div class="note">Demo step only. No identity checks take place.</div></div><button class="btn sm" id="kyc-start">Verify</button></div></div>` : ""}
   <div class="card hero">
-    <div class="row between"><span class="sub">Quick quote</span>${ME.user.firstFree ? '<span class="pill" style="background:#f2a93b;color:#3a2600">First transfer free</span>' : ""}</div>
+    <div class="row between"><span class="sub">Quick quote</span>${ME.user.firstFree ? '<span class="pill" style="background:#f2a93b;color:#3a2600">Demo quote</span>' : ""}</div>
     <div style="font-size:30px;font-weight:800;letter-spacing:-.6px;margin:6px 0 2px">${fmt(q.amt)} → ${fmt(q.receive, q.cur)}</div>
     <div class="sub">1 USD = ${q.rate.toLocaleString()} ${q.cur} · ${C(draft.country).flag} ${C(draft.country).name}</div>
-    <button class="btn" style="background:#fff;color:var(--brand);margin-top:16px" data-go-send>Send money</button>
+    <button class="btn" style="background:#fff;color:var(--brand);margin-top:16px" data-go-send>Explore demo</button>
   </div>
-  ${inflight ? `<h2>In progress</h2><button class="card li" data-tx="${inflight.id}"><div class="ic">${initials(inflight.recName)}</div><div><div class="t">${esc(inflight.recName)}</div><div class="d">${inflight.state === "payment_pending" ? "Waiting for your bank payment to clear" : STATUSES[inflight.stage] + "…"}</div></div><div class="r"><div class="t">${fmt(inflight.receive, inflight.cur)}</div><span class="pill warn">Tracking</span></div></button>` : ""}
-  <h2>Send again</h2>
+  ${inflight ? `<h2>In progress</h2><button class="card li" data-tx="${inflight.id}"><div class="ic">${initials(inflight.recName)}</div><div><div class="t">${esc(inflight.recName)}</div><div class="d">${inflight.state === "payment_pending" ? "Demo processing" : STATUSES[inflight.stage] + "…"}</div></div><div class="r"><div class="t">${fmt(inflight.receive, inflight.cur)}</div><span class="pill warn">Tracking</span></div></button>` : ""}
+  <h2>Repeat demo</h2>
   <div class="chips">
     <button class="chip add" data-add-rec><div class="ic">+</div>New</button>
     ${ME.recipients.map((r) => `<button class="chip" data-quick="${r.id}"><div class="ic">${initials(r.name)}</div>${esc(r.name.split(" ")[0])} ${C(r.country).flag}</button>`).join("")}
@@ -170,45 +172,45 @@ function sendView() {
     <div class="rate-line"><span>Rate <b>1 USD = ${q.rate.toLocaleString()} ${q.cur}</b></span><span>Fee <b>${q.fee === 0 ? "Free" : fmt(q.fee)}</b></span></div>
     <div class="amt-box"><label>They receive</label><div class="row"><input id="s-rcv" inputmode="decimal" value="${q.receive.toFixed(2)}"><div class="cur"><span class="flag">${c.flag}</span><select id="s-country" aria-label="Destination">${Object.entries(CFG.countries).map(([k, v]) => `<option value="${k}" ${k === d.country ? "selected" : ""}>${v.cur}</option>`).join("")}</select></div></div></div>
     <h2>Delivery method</h2>
-    <div class="opts">${c.methods.map((m) => `<button class="opt ${d.method === m ? "on" : ""}" data-method="${m}"><div class="ic">${CFG.methods[m].ic}</div><div><div class="t">${CFG.methods[m].t}</div><div class="d">${m === "mobile" ? c.mobile : m === "bank" ? "Any major bank in " + c.name : "Partner agents nationwide"}</div></div><div class="r">${CFG.methods[m].eta}${CFG.methods[m].fee && !ME.user.firstFree ? `<br>+${fmt(CFG.methods[m].fee)}` : ""}</div></button>`).join("")}</div>
+    <div class="opts">${c.methods.map((m) => `<button class="opt ${d.method === m ? "on" : ""}" data-method="${m}"><div class="ic">${CFG.methods[m].ic}</div><div><div class="t">${CFG.methods[m].t}</div><div class="d">${m === "mobile" ? c.mobile : m === "bank" ? "Demo bank option in " + c.name : "Fictional partner option"}</div></div><div class="r">${CFG.methods[m].eta}${CFG.methods[m].fee && !ME.user.firstFree ? `<br>+${fmt(CFG.methods[m].fee)}` : ""}</div></button>`).join("")}</div>
     <div class="field" style="margin-top:16px"><label>Promo code</label><input id="s-promo" value="${esc(d.promo)}" placeholder="Try WELCOME10"></div>
     <button class="btn" id="s-next" ${q.amt < 1 ? "disabled" : ""}>Continue</button>`;
   if (d.step === 1) {
     const recs = ME.recipients.filter((r) => r.country === d.country);
     return `${back}${stepsBar}<h1>Who's receiving?</h1><p class="sub" style="margin-bottom:16px">${c.flag} ${c.name} · ${CFG.methods[d.method].t}</p>
     <div class="opts">${recs.map((r) => `<button class="opt ${d.recipient === r.id ? "on" : ""}" data-rec="${r.id}"><div class="ic" style="border-radius:50%;background:var(--brand-soft);color:var(--brand);font-weight:700;font-size:14px">${initials(r.name)}</div><div><div class="t">${esc(r.name)}</div><div class="d">${esc(r.relation)} · ${esc(r.account)}</div></div></button>`).join("")}
-    <button class="opt" data-add-rec><div class="ic">＋</div><div><div class="t">Add a new recipient</div><div class="d">Name, phone or bank details</div></div></button></div>
+    <button class="opt" data-add-rec><div class="ic">＋</div><div><div class="t">Add a demo recipient</div><div class="d">Fictional recipient details only</div></div></button></div>
     <button class="btn" id="s-next" style="margin-top:18px" ${d.recipient ? "" : "disabled"}>Continue</button>`;
   }
-  if (d.step === 2) return `${back}${stepsBar}<h1>How will you pay?</h1><p class="sub" style="margin-bottom:16px">You'll enter details securely on the next screen.</p>
+  if (d.step === 2) return `${back}${stepsBar}<h1>Choose a demo payment label</h1><p class="sub" style="margin-bottom:16px">Choose a fictional payment label. No payment details are collected.</p>
     <div class="opts">${Object.entries(CFG.pay).map(([k, p]) => `<button class="opt ${d.pay === k ? "on" : ""}" data-pay="${k}"><div class="ic">${p.ic}</div><div><div class="t">${p.t}</div><div class="d">${p.d}</div></div></button>`).join("")}</div>
-    <div class="card" style="margin-top:14px"><p class="note">🔒 ${CFG.mode === "stripe" ? "Card and bank details are collected by Stripe. They never touch our servers." : "Demo mode: payment is simulated."}</p></div>
+    <div class="card" style="margin-top:14px"><p class="note">Demo only: no card or bank details are collected.</p></div>
     <button class="btn" id="s-next" style="margin-top:18px">Review transfer</button>`;
   if (d.step === 3) {
     const r = ME.recipients.find((x) => x.id === d.recipient);
     const sq = d.quote;
     if (!sq) return `${back}${stepsBar}<div class="empty"><div class="spinner" style="border-color:#ccc;border-top-color:var(--brand)"></div><p style="margin-top:10px">Getting your locked quote…</p></div>`;
-    return `${back}${stepsBar}<h1>Review</h1><p class="sub" style="margin-bottom:16px">Check everything before you send.</p>
+    return `${back}${stepsBar}<h1>Review</h1><p class="sub" style="margin-bottom:16px">Review this fictional example.</p>
     <div class="card sum">
       <div class="row"><span class="k">Recipient</span><span class="v">${esc(r.name)}<br><span class="note">${esc(r.account)}</span></span></div>
       <div class="row"><span class="k">Delivery</span><span class="v">${CFG.methods[d.method].t} · ${c.flag} ${c.name}</span></div>
-      <div class="row"><span class="k">Arrives</span><span class="v">${sq.eta}${d.pay === "ach" ? "<br><span class='note'>after your bank payment clears</span>" : ""}</span></div>
+      <div class="row"><span class="k">Arrives</span><span class="v">${sq.eta}${d.pay === "ach" ? "<br><span class='note'>illustrative timing only</span>" : ""}</span></div>
       <div class="hr"></div>
       <div class="row"><span class="k">Amount</span><span class="v">${fmt(sq.amount)}</span></div>
       <div class="row"><span class="k">Transfer fee</span><span class="v">${sq.fee === 0 ? '<span class="pill">Free</span>' : fmt(sq.fee)}</span></div>
       ${sq.promo ? `<div class="row"><span class="k">Promo</span><span class="v">${esc(sq.promo)}</span></div>` : ""}
       <div class="row"><span class="k">Exchange rate</span><span class="v">1 USD = ${sq.rate.toLocaleString()} ${sq.cur}</span></div>
       <div class="hr"></div>
-      <div class="row"><span class="k">You pay</span><span class="v big">${fmt(sq.total)}</span></div>
+      <div class="row"><span class="k">Illustrative total</span><span class="v big">${fmt(sq.total)}</span></div>
       <div class="row"><span class="k">${esc(r.name.split(" ")[0])} gets</span><span class="v big" style="color:var(--brand)">${fmt(sq.receive, sq.cur)}</span></div>
     </div>
-    <p class="note" style="margin:14px 2px">You can cancel for a full refund until the money is sent to our partner.</p>
-    <button class="btn" id="s-confirm">Continue to payment · ${fmt(sq.total)}</button>`;
+    <p class="note" style="margin:14px 2px">This is not a real transaction. No money is collected or sent.</p>
+    <button class="btn" id="s-confirm">Continue to demo · ${fmt(sq.total)}</button>`;
   }
   if (d.step === 4) {
     const t = ME.transfers.find((x) => x.id === d.transferId);
     if (!t) return `<div class="empty">Transfer submitted.</div>`;
-    return `<div class="success"><div class="check">${IC.check}</div><h1>${t.state === "payment_pending" ? "Payment submitted!" : "Money is on its way!"}</h1><p class="sub">${fmt(t.receive, t.cur)} to ${esc(t.recName)} · ${t.state === "payment_pending" ? "we'll send it once your bank payment clears" : CFG.methods[t.method].eta.toLowerCase()}</p></div>
+    return `<div class="success"><div class="check">${IC.check}</div><h1>${t.state === "payment_pending" ? "Demo payment simulated!" : "Demo completed!"}</h1><p class="sub">${fmt(t.receive, t.cur)} to ${esc(t.recName)} · ${t.state === "payment_pending" ? "this is a fictional demo status" : CFG.methods[t.method].eta.toLowerCase()}</p></div>
     <div class="card" style="margin:16px 0">${timeline(t)}</div>
     ${t.pickup ? `<div class="card" style="margin-bottom:14px;text-align:center"><div class="note" style="margin-bottom:8px">Share this pickup code with ${esc(t.recName.split(" ")[0])}</div><span class="code">${t.pickup}</span></div>` : ""}
     <div class="grid2"><button class="btn ghost" data-tx="${t.id}">View receipt</button><button class="btn" id="s-again">Send another</button></div>`;
@@ -216,53 +218,36 @@ function sendView() {
 }
 
 function timeline(t) {
-  const descs = ["We've received your payment", "Anti-fraud & compliance screening", `Handed to our payout partner in ${C(t.country).name}`, t.method === "cash" ? "Ready for pickup" : "Money is in their account"];
+  const descs = ["Demo payment simulated", "Simulated status check", `Simulated destination: ${C(t.country).name}`, t.method === "cash" ? "Demo pickup status" : "Demo completion"];
   let html = "";
-  if (t.state === "payment_pending") html += `<div class="tl now"><div class="dot"></div><div><div class="t">Waiting for bank payment</div><div class="d">ACH payments usually clear in 1–4 business days</div></div></div>`;
+  if (t.state === "payment_pending") html += `<div class="tl now"><div class="dot"></div><div><div class="t">Demo processing</div><div class="d">No real payment processing takes place</div></div></div>`;
   html += STATUSES.map((s, i) => {
     const reached = t.stage >= i && t.state !== "payment_pending";
     const cls = reached ? (t.stage === i && t.state === "processing" && i < 3 ? "now" : "done") : "";
     const time = t.times && t.times[i] ? new Date(t.times[i]).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
     return `<div class="tl ${cls}"><div class="dot">${cls === "done" ? "✓" : ""}</div><div><div class="t">${s}${time ? ` <span class="note">· ${time}</span>` : ""}</div><div class="d">${descs[i]}</div></div></div>`;
   }).join("");
-  if (t.state === "cancelled") html += `<div class="tl"><div class="dot" style="background:var(--danger);border-color:var(--danger)">✕</div><div><div class="t">Cancelled${t.stage >= 0 ? " & refunded" : ""}</div><div class="d">${t.stage >= 0 ? fmt(t.total) + " returned to your payment method" : "No money was taken"}</div></div></div>`;
-  if (t.state === "failed") html += `<div class="tl"><div class="dot" style="background:var(--danger);border-color:var(--danger)">✕</div><div><div class="t">Payment failed</div><div class="d">Your bank declined the payment. Nothing was sent.</div></div></div>`;
+  if (t.state === "cancelled") html += `<div class="tl"><div class="dot" style="background:var(--danger);border-color:var(--danger)">✕</div><div><div class="t">Demo cancelled</div><div class="d">${t.stage >= 0 ? fmt(t.total) + " No payment was collected" : "No payment was collected"}</div></div></div>`;
+  if (t.state === "failed") html += `<div class="tl"><div class="dot" style="background:var(--danger);border-color:var(--danger)">✕</div><div><div class="t">Demo not completed</div><div class="d">This fictional demo did not complete. No money was collected or sent.</div></div></div>`;
   return `<div class="timeline">${html}</div>`;
 }
 
-/* ---------- Payment ---------- */
+/* ---------- Demo payment ---------- */
 async function startPayment(btn) {
   const d = draft;
   d.key = d.key || crypto.randomUUID();
-  const { transfer, clientSecret, mode } = await api("POST", "/api/transfers", {
+  const { transfer } = await api("POST", "/api/transfers", {
     amount: d.amount, country: d.country, method: d.method, recipientId: d.recipient, pay: d.pay, promo: d.promo, idempotencyKey: d.key,
   });
   busy(btn, false);
   d.transferId = transfer.id;
-  if (mode === "stripe") return stripeSheet(transfer, clientSecret);
   return mockSheet(transfer);
 }
 
-async function stripeSheet(t, clientSecret) {
-  if (!stripe) { toast("Stripe failed to load. Check your connection."); return; }
-  openSheet(`<div class="row between" style="margin-bottom:12px"><h2 style="margin:0">Pay ${fmt(t.total)}</h2><button class="btn sm ghost" id="pay-x">Cancel</button></div>
-    <div id="pe" style="min-height:120px"></div>
-    <p class="note" style="margin:12px 0">Test mode: use card 4242 4242 4242 4242, any future date, any CVC.</p>
-    <button class="btn" id="pay-go">Pay ${fmt(t.total)}</button>`);
-  const elements = stripe.elements({ clientSecret, appearance: { theme: "stripe", variables: { colorPrimary: "#0f6b4f", borderRadius: "12px", fontFamily: "Plus Jakarta Sans, system-ui, sans-serif" } }, fonts: [{ cssSrc: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600&display=swap" }] });
-  elements.create("payment", { layout: "tabs" }).mount("#pe");
-  $("#pay-x").onclick = closeSheet;
-  $("#pay-go").onclick = () => guarded($("#pay-go"), async () => {
-    const { error } = await stripe.confirmPayment({ elements, redirect: "if_required", confirmParams: { return_url: location.origin + "/?paid=" + t.id } });
-    if (error) throw new Error(error.message);
-    await finishPayment(t.id);
-  });
-}
-
 function mockSheet(t) {
-  openSheet(`<div class="row between" style="margin-bottom:12px"><h2 style="margin:0">Pay ${fmt(t.total)}</h2><button class="btn sm ghost" id="pay-x">Cancel</button></div>
-    <div class="card"><p class="note">Demo mode: no Stripe keys are configured, so this payment is simulated. Add test keys to <b>.env</b> to use real Stripe test payments.</p></div>
-    <button class="btn" id="pay-go" style="margin-top:14px">Simulate successful payment</button>`);
+  openSheet(`<div class="row between" style="margin-bottom:12px"><h2 style="margin:0">Demo transfer</h2><button class="btn sm ghost" id="pay-x">Cancel</button></div>
+    <div class="card"><p class="note">This is a fictional transaction. No payment is collected and no money is sent.</p><p><b>Illustrative amount:</b> ${fmt(t.total)}</p></div>
+    <button class="btn" id="pay-go" style="margin-top:14px">Simulate demo completion</button>`);
   $("#pay-x").onclick = closeSheet;
   $("#pay-go").onclick = () => guarded($("#pay-go"), async () => { await api("POST", `/api/transfers/${t.id}/mock-pay`); await finishPayment(t.id); });
 }
@@ -281,9 +266,9 @@ function activityView() {
   if (actFilter === "progress") list = list.filter(isInFlight);
   if (actFilter === "done") list = list.filter((t) => !isInFlight(t));
   const total = ME.transfers.filter((t) => ["processing", "delivered"].includes(t.state)).reduce((a, t) => a + t.amount, 0);
-  return `<h1>Activity</h1><p class="sub" style="margin-bottom:16px">${fmt(total)} sent home all time</p>
+  return `<h1>Activity</h1><p class="sub" style="margin-bottom:16px">${fmt(total)} in illustrative demo activity</p>
   <div class="tabs">${[["all", "All"], ["progress", "In progress"], ["done", "Completed"]].map(([k, l]) => `<button class="${actFilter === k ? "on" : ""}" data-filter="${k}">${l}</button>`).join("")}</div>
-  ${list.length ? `<div class="card list">${list.map(txRow).join("")}</div>` : `<div class="empty">No transfers here yet.<br><br><button class="btn sm" data-go-send>Send money</button></div>`}`;
+  ${list.length ? `<div class="card list">${list.map(txRow).join("")}</div>` : `<div class="empty">No demo activity yet.<br><br><button class="btn sm" data-go-send>Explore demo</button></div>`}`;
 }
 function showTx(id) {
   const t = ME.transfers.find((x) => x.id === id); if (!t) return;
@@ -296,16 +281,16 @@ function showTx(id) {
     <div class="row"><span class="k">To</span><span class="v">${esc(t.recName)} ${C(t.country).flag}</span></div>
     <div class="row"><span class="k">Account</span><span class="v">${esc(t.recAccount)}</span></div>
     <div class="row"><span class="k">Method</span><span class="v">${CFG.methods[t.method].t}</span></div>
-    <div class="row"><span class="k">Paid with</span><span class="v">${CFG.pay[t.pay].t}</span></div>
+    <div class="row"><span class="k">Demo payment label</span><span class="v">Demo only</span></div>
     <div class="hr"></div>
     <div class="row"><span class="k">Amount</span><span class="v">${fmt(t.amount)}</span></div>
     <div class="row"><span class="k">Fee</span><span class="v">${fmt(t.fee)}</span></div>
     <div class="row"><span class="k">Rate</span><span class="v">${t.rate.toLocaleString()} ${t.cur}</span></div>
-    <div class="row"><span class="k">Total paid</span><span class="v big">${fmt(t.total)}</span></div>
+    <div class="row"><span class="k">Illustrative total</span><span class="v big">${fmt(t.total)}</span></div>
     <div class="row"><span class="k">They get</span><span class="v big" style="color:var(--brand)">${fmt(t.receive, t.cur)}</span></div>
   </div>
   <div class="grid2" style="margin-top:14px">
-    <button class="btn ghost" id="sh-repeat">Send again</button>
+    <button class="btn ghost" id="sh-repeat">Repeat demo</button>
     ${canCancel ? `<button class="btn" style="background:var(--danger)" id="sh-cancel">Cancel transfer</button>` : `<button class="btn ghost" id="sh-help">Get help</button>`}
   </div>`);
   $("#sh-close").onclick = closeSheet;
@@ -326,22 +311,25 @@ function peopleView() {
   ${ME.recipients.length ? `<div class="card list">${ME.recipients.map((r) => `<div class="li"><div class="ic">${initials(r.name)}</div><div><div class="t">${esc(r.name)} ${C(r.country).flag}</div><div class="d">${esc(r.relation)} · ${CFG.methods[r.method].t} · ${esc(r.account)}</div></div><div class="r row" style="gap:6px"><button class="btn sm" data-quick="${r.id}">Send</button><button class="btn sm ghost" data-del-rec="${r.id}" aria-label="Remove">✕</button></div></div>`).join("")}</div>` : `<div class="empty">No recipients yet.</div>`}`;
 }
 function addRecipient(onDone) {
-  openSheet(`<h2 style="margin-top:0">New recipient</h2>
-  <div class="field"><label>Country</label><select id="r-country">${Object.entries(CFG.countries).map(([k, v]) => `<option value="${k}" ${k === draft.country ? "selected" : ""}>${v.flag} ${v.name}</option>`).join("")}</select></div>
-  <div class="field"><label>Full name (must match their ID)</label><input id="r-name" placeholder="e.g. Amina Wanjiru"></div>
-  <div class="field"><label>Relationship</label><select id="r-rel"><option>Parent</option><option>Sibling</option><option>Spouse</option><option>Child</option><option>Relative</option><option>Friend</option><option>Myself</option></select></div>
-  <div class="field"><label>Receive by</label><select id="r-method"></select></div>
-  <div id="r-extra"></div>
-  <button class="btn" id="r-save">Save recipient</button>`);
-  const fillMethods = () => { const cc = $("#r-country").value; $("#r-method").innerHTML = C(cc).methods.map((m) => `<option value="${m}">${CFG.methods[m].t}${m === "mobile" && C(cc).mobile ? " (" + C(cc).mobile + ")" : ""}</option>`).join(""); fillExtra(); };
-  const fillExtra = () => { const m = $("#r-method").value; $("#r-extra").innerHTML = m === "mobile" ? `<div class="field"><label>Mobile number</label><input id="r-acc" type="tel" placeholder="+254 712 345 678"></div>` : m === "bank" ? `<div class="field"><label>Bank name</label><input id="r-bank" placeholder="e.g. Equity Bank"></div><div class="field"><label>Account number</label><input id="r-acc" inputmode="numeric" placeholder="0123456789"></div>` : `<div class="field"><label>Mobile number (for pickup alerts)</label><input id="r-acc" type="tel" placeholder="Optional"></div>`; };
-  $("#r-country").onchange = fillMethods; $("#r-method").onchange = fillExtra; fillMethods();
+  openSheet(`<h2 style="margin-top:0">Add demo recipient</h2>
+  <p class="sub">This creates a fictional recipient. Do not enter anyone's real name, phone number, or bank details.</p>
+  <div class="field"><label>Demo destination country</label><select id="r-country">${Object.entries(CFG.countries).map(([k, v]) => `<option value="${k}" ${k === draft.country ? "selected" : ""}>${v.flag} ${v.name}</option>`).join("")}</select></div>
+  <div class="field"><label>Demo delivery method</label><select id="r-method"></select></div>
+  <button class="btn" id="r-save">Add demo recipient</button>`);
+  const fillMethods = () => {
+    const cc = $("#r-country").value;
+    $("#r-method").innerHTML = C(cc).methods.map((m) =>
+      `<option value="${m}">${CFG.methods[m].t}</option>`
+    ).join("");
+  };
+  $("#r-country").onchange = fillMethods;
+  fillMethods();
   $("#r-save").onclick = () => guarded($("#r-save"), async () => {
     const r = await api("POST", "/api/recipients", {
-      country: $("#r-country").value, name: $("#r-name").value, relation: $("#r-rel").value, method: $("#r-method").value,
-      account: $("#r-acc") ? $("#r-acc").value : "", bank: $("#r-bank") ? $("#r-bank").value : "",
+      country: $("#r-country").value,
+      method: $("#r-method").value
     });
-    await refreshMe(); closeSheet(); toast(r.name.split(" ")[0] + " added");
+    await refreshMe(); closeSheet(); toast("Demo recipient added");
     if (onDone) onDone(r); else render();
   });
 }
@@ -351,7 +339,7 @@ function meView() {
   const lim = CFG.limits[Math.max(1, ME.user.kycLevel)];
   const { day, month } = ME.usage;
   return `<div class="row" style="gap:14px;margin-bottom:18px"><div class="avatar" style="width:56px;height:56px;font-size:20px">${initials(ME.user.name)}</div><div><h1 style="font-size:21px;margin:0">${esc(ME.user.name)}</h1><div class="sub">${esc(ME.user.email)}</div></div></div>
-  <div class="card" style="margin-bottom:12px"><div class="row between"><div><div style="font-weight:700">Identity verification</div><div class="note">${["Not verified", "Level 1 · ID verified", "Level 2 · Enhanced"][ME.user.kycLevel]}</div></div>${ME.user.kycLevel < 2 ? `<button class="btn sm" id="kyc-start">${ME.user.kycLevel === 0 ? "Verify" : "Raise limits"}</button>` : '<span class="pill">✓ Verified</span>'}</div></div>
+  <div class="card" style="margin-bottom:12px"><div class="row between"><div><div style="font-weight:700">Demo verification</div><div class="note">${["Demo level 0", "Demo level 1", "Demo level 2"][ME.user.kycLevel]}</div></div>${ME.user.kycLevel < 2 ? `<button class="btn sm" id="kyc-start">${ME.user.kycLevel === 0 ? "Verify" : "Raise limits"}</button>` : '<span class="pill">✓ Demo complete</span>'}</div></div>
   <div class="card" style="margin-bottom:12px"><div style="font-weight:700;margin-bottom:10px">Sending limits</div>
     <div class="row between note"><span>Today</span><span>${fmt(day)} of ${fmt(lim.day)}</span></div><div class="bar" style="margin:6px 0 12px"><i style="width:${Math.min(100, (day / lim.day) * 100)}%"></i></div>
     <div class="row between note"><span>30 days</span><span>${fmt(month)} of ${fmt(lim.month)}</span></div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, (month / lim.month) * 100)}%"></i></div></div>
@@ -360,32 +348,29 @@ function meView() {
     <button class="btn ghost" id="alert-add" style="margin-top:8px">+ New rate alert</button></div>
   <h2>Settings</h2>
   <div class="card list">
-    <div class="li"><div><div class="t">Delivery notifications</div><div class="d">Know the moment money arrives</div></div><div class="r"><button class="toggle ${local.notif ? "on" : ""}" id="t-notif" aria-label="Notifications"></button></div></div>
+    <div class="li"><div><div class="t">Delivery notifications</div><div class="d">See simulated status updates</div></div><div class="r"><button class="toggle ${local.notif ? "on" : ""}" id="t-notif" aria-label="Notifications"></button></div></div>
     <div class="li"><div><div class="t">Referral code</div><div class="d">${ME.user.referral}</div></div><div class="r"><button class="btn sm ghost" data-copy="${ME.user.referral}">Copy</button></div></div>
   </div>
   <button class="btn ghost" id="logout" style="margin-top:20px">Sign out</button>`;
 }
 function startKyc() {
-  if (ME.user.kycLevel === 0) {
-    openSheet(`<h2 style="margin-top:0">Verify your identity</h2><p class="sub" style="margin-bottom:14px">Money transfer services are required by law to verify customers.</p>
-    <div class="field"><label>Date of birth</label><input id="k-dob" type="date"></div>
-    <div class="field"><label>Home address</label><input id="k-addr" placeholder="Street, city, state, ZIP" autocomplete="street-address"></div>
-    <div class="field"><label>Last 4 of SSN or ITIN</label><input id="k-ssn" inputmode="numeric" maxlength="4" placeholder="••••"></div>
-    <button class="btn" id="k-go">Submit</button><p class="note" style="margin-top:10px">In production, ID document and selfie checks are handled by an identity provider.</p>`);
-    $("#k-go").onclick = () => guarded($("#k-go"), async () => {
-      ME = await api("POST", "/api/kyc", { dob: $("#k-dob").value, address: $("#k-addr").value, ssn4: $("#k-ssn").value });
-      closeSheet(); render(); toast("✓ Identity verified");
-    });
-  } else {
-    openSheet(`<h2 style="margin-top:0">Raise your limits</h2><p class="sub" style="margin-bottom:14px">Level 2 raises you to ${fmt(CFG.limits[2].day)}/day and ${fmt(CFG.limits[2].month)}/month.</p>
-    <div class="field"><label>Occupation</label><input id="k-occ" placeholder="e.g. Nurse"></div>
-    <div class="field"><label>Source of funds</label><select id="k-src"><option>Salary / wages</option><option>Business income</option><option>Savings</option><option>Other</option></select></div>
-    <button class="btn" id="k-go">Submit</button>`);
-    $("#k-go").onclick = () => guarded($("#k-go"), async () => {
-      ME = await api("POST", "/api/kyc", { occupation: $("#k-occ").value, source: $("#k-src").value });
-      closeSheet(); render(); toast("Limits raised");
-    });
-  }
+  const nextLevel = Math.min(2, Number(ME.user.kycLevel || 0) + 1);
+  const title = nextLevel === 1 ? "Demo verification" : "Demo limit upgrade";
+
+  openSheet(`<h2 style="margin-top:0">${title}</h2>
+    <p class="sub" style="margin-bottom:14px">This is a demonstration only. No real identity checks take place, and you should not enter personal identity or financial information.</p>
+    <div class="card" style="margin-bottom:14px">
+      <div style="font-weight:700">Simulated level ${nextLevel}</div>
+      <div class="note">This only changes your demo account status.</div>
+    </div>
+    <button class="btn" id="k-go">Continue demo</button>`);
+
+  $("#k-go").onclick = () => guarded($("#k-go"), async () => {
+    ME = await api("POST", "/api/kyc", { demo: true });
+    closeSheet();
+    render();
+    toast("Demo level updated");
+  });
 }
 
 /* ---------- Bindings ---------- */
@@ -428,7 +413,7 @@ function bindSend() {
 
   const nx = $("#s-next"); if (nx) nx.onclick = () => guarded(nx, async () => {
     if (d.step === 0) {
-      if (ME.user.kycLevel < 1) { busy(nx, false); toast("Verify your identity first"); return startKyc(); }
+      if (ME.user.kycLevel < 1) { busy(nx, false); toast("Complete demo verification first"); return startKyc(); }
       const lim = CFG.limits[ME.user.kycLevel];
       if (d.amount + ME.usage.day > lim.day) throw new Error(`That exceeds your daily limit of ${fmt(lim.day)}`);
       const r = ME.recipients.find((x) => x.id === d.recipient); if (r && r.country !== d.country) d.recipient = null;
@@ -453,13 +438,7 @@ function bindSend() {
     $("#root").innerHTML = `<div class="empty" style="padding:60px 20px">Can't reach the Homeward server.<br>Start it with <b>node server.js</b>.</div>`;
     return;
   }
-  $("#mode-banner").innerHTML = CFG.mode === "stripe"
-    ? "<b>TEST MODE</b> · Stripe test payments. Use card 4242 4242 4242 4242."
-    : "<b>DEMO MODE</b> · Payments simulated. Add Stripe test keys to .env.";
-  if (CFG.stripePublishableKey && window.Stripe) stripe = Stripe(CFG.stripePublishableKey);
+  $("#mode-banner").innerHTML = "<b>DEMO MODE</b> · Fictional activity only. No money moves.";
   await refreshMe().catch(() => {});
-  // Returning from a bank/3-D Secure redirect
-  const paid = new URLSearchParams(location.search).get("paid");
-  if (paid && ME) { history.replaceState(null, "", "/"); try { await finishPayment(paid); return; } catch {} }
   render();
 })();
