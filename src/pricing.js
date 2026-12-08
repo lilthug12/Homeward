@@ -14,6 +14,14 @@ const COUNTRIES = {
   GT: { name: "Guatemala", flag: "🇬🇹", cur: "GTQ", mid: 7.71, methods: ["cash", "bank"], mobile: "" },
   HT: { name: "Haiti", flag: "🇭🇹", cur: "HTG", mid: 131.2, methods: ["cash", "mobile"], mobile: "MonCash" },
   PK: { name: "Pakistan", flag: "🇵🇰", cur: "PKR", mid: 278.6, methods: ["bank", "mobile", "cash"], mobile: "JazzCash, Easypaisa" },
+  CD: { name: "Democratic Republic of the Congo", flag: "🇨🇩", cur: "CDF", mid: 2200, methods: ["mobile", "bank", "cash"], mobile: "Mobile money (demo)" },
+  CG: { name: "Republic of the Congo", flag: "🇨🇬", cur: "XAF", mid: 600, methods: ["mobile", "bank", "cash"], mobile: "Mobile money (demo)" },
+  TZ: { name: "Tanzania", flag: "🇹🇿", cur: "TZS", mid: 2500, methods: ["mobile", "bank", "cash"], mobile: "Mobile money (demo)" },
+  RW: { name: "Rwanda", flag: "🇷🇼", cur: "RWF", mid: 1450, methods: ["mobile", "bank", "cash"], mobile: "Mobile money (demo)" },
+  ZM: { name: "Zambia", flag: "🇿🇲", cur: "ZMW", mid: 27, methods: ["mobile", "bank", "cash"], mobile: "Mobile money (demo)" },
+  ZA: { name: "South Africa", flag: "🇿🇦", cur: "ZAR", mid: 17, methods: ["bank", "cash"], mobile: "" },
+  CM: { name: "Cameroon", flag: "🇨🇲", cur: "XAF", mid: 600, methods: ["mobile", "bank", "cash"], mobile: "Mobile money (demo)" },
+  CI: { name: "Côte d'Ivoire", flag: "🇨🇮", cur: "XOF", mid: 600, methods: ["mobile", "bank", "cash"], mobile: "Mobile money (demo)" },
 };
 
 const METHODS = {
