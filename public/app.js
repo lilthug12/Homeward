@@ -98,35 +98,118 @@ function render() {
 /* ---------- Auth ---------- */
 function authView() {
   return `<div class="auth">
-  <div class="hero-art"><svg viewBox="0 0 300 160"><circle cx="60" cy="80" r="34" fill="#14896a"/><circle cx="240" cy="80" r="34" fill="#f2a93b"/><path d="M98 80 C150 20, 150 140, 202 80" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="6 7"/><text x="60" y="88" text-anchor="middle" font-size="24" fill="#fff">🇺🇸</text><text x="240" y="88" text-anchor="middle" font-size="24">🏡</text></svg></div>
-  <h1>Explore Homeward.<br>Demo mode only.</h1>
-  <p class="sub" style="margin:8px 0 24px">Try the app with fictional information. No real payments or transfers take place.</p>
-  <div class="field"><label>Demo email</label><input id="a-email" type="email" placeholder="demo@example.com"></div>
-  <button class="btn" id="a-go" style="margin-top:8px">Continue demo</button>
-  <p class="note" style="margin-top:14px;text-align:center">Use a fictional email address. Do not enter personal information.</p>
+  <div class="hero-art">
+    <svg viewBox="0 0 300 160" aria-hidden="true">
+      <circle cx="60" cy="80" r="34" fill="#14896a"/>
+      <circle cx="240" cy="80" r="34" fill="#f2a93b"/>
+      <path d="M98 80 C150 20, 150 140, 202 80" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="6 7"/>
+      <text x="60" y="88" text-anchor="middle" font-size="24" fill="#fff">🇺🇸</text>
+      <text x="240" y="88" text-anchor="middle" font-size="24">🏡</text>
+    </svg>
+  </div>
+
+  <div style="max-width:430px;width:100%;margin:0 auto">
+    <div style="text-align:center;margin-bottom:24px">
+      <div class="logo" style="justify-content:center;font-size:25px;margin-bottom:12px">${IC.logo} Homeward</div>
+      <h1 id="auth-title">Welcome back</h1>
+      <p class="sub" id="auth-description">Sign in to explore your demo account.</p>
+    </div>
+
+    <div style="display:flex;gap:8px;background:var(--line);padding:5px;border-radius:13px;margin-bottom:20px">
+      <button class="btn" id="auth-signin" style="flex:1;padding:11px;background:var(--brand);color:white">Sign in</button>
+      <button class="btn ghost" id="auth-create" style="flex:1;padding:11px">Create account</button>
+    </div>
+
+    <div class="field">
+      <label for="a-email">Fictional email address</label>
+      <input id="a-email" type="email" autocomplete="off" placeholder="demo@example.com">
+    </div>
+
+    <button class="btn" id="a-go" style="margin-top:8px">Continue with demo</button>
+
+    <div style="display:flex;align-items:center;gap:12px;margin:22px 0;color:var(--muted)">
+      <div style="height:1px;background:var(--line);flex:1"></div>
+      <span class="note">OR</span>
+      <div style="height:1px;background:var(--line);flex:1"></div>
+    </div>
+
+    <button class="btn ghost" id="a-google" type="button">
+      <span style="font-weight:800;margin-right:8px">G</span>
+      Try simulated Google option
+    </button>
+
+    <div class="card" style="margin-top:20px">
+      <div style="font-weight:700;font-size:13px;margin-bottom:5px">Demo mode only</div>
+      <p class="note">No real Google sign-in, emails, payments, or money transfers. Use fictional information only. A temporary six-digit code will appear on screen.</p>
+    </div>
+  </div>
 </div>`;
 }
-function bindAuth() {
-  $("#a-go").onclick = () => guarded($("#a-go"), async () => {
-    const email = $("#a-email").value.trim();
-    const r = await api("POST", "/api/auth/start", {
-      name: "Demo User",
-      email
-    });
-    busy($("#a-go"), false);
-    openSheet(`<h2 style="margin-top:0">Demo sign-in code</h2>
-      <p class="sub" style="margin-bottom:16px">No email or text message is sent. Use this temporary demo code:</p>
-      <div class="pill warn" style="margin-bottom:14px">${esc(r.devCode || "")}</div>
-      <div class="field"><input id="otp" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="text-align:center;font-size:24px;letter-spacing:8px"></div>
-      <button class="btn" id="otp-go">Verify demo code</button>`);
-    $("#otp").focus();
-    $("#otp-go").onclick = () => guarded($("#otp-go"), async () => {
-      ME = await api("POST", "/api/auth/verify", { email, code: $("#otp").value });
-      closeSheet(); tab = "home"; render(); toast("Demo sign-in complete");
-    });
-  });
-}
 
+function bindAuth() {
+  let mode = "signin";
+
+  function setMode(next) {
+    mode = next;
+    const creating = mode === "create";
+    $("#auth-title").textContent = creating ? "Create your demo account" : "Welcome back";
+    $("#auth-description").textContent = creating
+      ? "Try Homeward with a fictional demo account."
+      : "Sign in to explore your demo account.";
+    $("#a-go").textContent = creating ? "Create demo account" : "Continue with demo";
+    $("#auth-signin").className = creating ? "btn ghost" : "btn";
+    $("#auth-create").className = creating ? "btn" : "btn ghost";
+    $("#auth-signin").style.background = creating ? "var(--card)" : "var(--brand)";
+    $("#auth-signin").style.color = creating ? "var(--ink)" : "#fff";
+    $("#auth-create").style.background = creating ? "var(--brand)" : "var(--card)";
+    $("#auth-create").style.color = creating ? "#fff" : "var(--ink)";
+  }
+
+  $("#auth-signin").onclick = () => setMode("signin");
+  $("#auth-create").onclick = () => setMode("create");
+
+  async function startDemo(email, button) {
+    await guarded(button, async () => {
+      const r = await api("POST", "/api/auth/start", {
+        name: "Demo User",
+        email
+      });
+
+      busy(button, false);
+      openSheet(`<h2 style="margin-top:0">Your demo sign-in code</h2>
+        <p class="sub" style="margin-bottom:16px">No email or text message is sent. Enter this temporary code:</p>
+        <div class="pill warn" style="margin-bottom:14px">${esc(r.devCode || "")}</div>
+        <div class="field">
+          <label for="otp">Six-digit verification code</label>
+          <input id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" style="text-align:center;font-size:24px;letter-spacing:8px">
+        </div>
+        <button class="btn" id="otp-go">Verify demo code</button>`);
+
+      $("#otp").focus();
+      $("#otp-go").onclick = () => guarded($("#otp-go"), async () => {
+        ME = await api("POST", "/api/auth/verify", {
+          email,
+          code: $("#otp").value
+        });
+        closeSheet();
+        tab = "home";
+        render();
+        toast("Demo sign-in complete");
+      });
+    });
+  }
+
+  $("#a-go").onclick = () => {
+    const email = $("#a-email").value.trim();
+    startDemo(email, $("#a-go"));
+  };
+
+  $("#a-google").onclick = () => {
+    const email = `demo.${Date.now()}@example.com`;
+    $("#a-email").value = email;
+    startDemo(email, $("#a-google"));
+  };
+}
 /* ---------- Home ---------- */
 function homeView() {
   const q = estimate({ ...draft, method: null });
