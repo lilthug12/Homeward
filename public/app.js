@@ -98,75 +98,59 @@ function render() {
 /* ---------- Auth ---------- */
 function authView() {
   return `<div class="auth">
-  <div class="hero-art">
-    <svg viewBox="0 0 300 160" aria-hidden="true">
-      <circle cx="60" cy="80" r="34" fill="#14896a"/>
-      <circle cx="240" cy="80" r="34" fill="#f2a93b"/>
-      <path d="M98 80 C150 20, 150 140, 202 80" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="6 7"/>
-      <text x="60" y="88" text-anchor="middle" font-size="24" fill="#fff">🇺🇸</text>
-      <text x="240" y="88" text-anchor="middle" font-size="24">🏡</text>
-    </svg>
-  </div>
+    <div style="max-width:430px;width:100%;margin:0 auto">
+      <div class="auth-brand">
+        <div class="logo"><i>${IC.logo}</i> Homeward</div>
+      </div>
 
-  <div style="max-width:430px;width:100%;margin:0 auto">
-    <div style="text-align:center;margin-bottom:24px">
-      <div class="logo" style="justify-content:center;font-size:25px;margin-bottom:12px">${IC.logo} Homeward</div>
-      <h1 id="auth-title">Welcome back</h1>
-      <p class="sub" id="auth-description">Sign in to explore your demo account.</p>
+      <div class="auth-heading">
+        <h1 id="auth-title">Create your profile</h1>
+        <p id="auth-description">Already have a profile? <button class="auth-switch" id="auth-signin">Sign in</button></p>
+      </div>
+
+      <div class="field">
+        <label for="a-email">Email address *</label>
+        <input id="a-email" type="email" autocomplete="off" placeholder="demo@example.com">
+      </div>
+
+      <button class="btn" id="a-go">Continue</button>
+
+      <div class="auth-divider">OR</div>
+
+      <button class="btn auth-social" id="a-google" type="button">
+        <span style="font-weight:800;margin-right:10px">G</span>
+        Continue with Google
+      </button>
+
+      <button class="btn auth-social" id="a-apple" type="button" style="margin-top:12px">
+        <span style="font-weight:800;margin-right:10px">●</span>
+        Continue with Apple
+      </button>
+
+      <p class="auth-footnote">Demo only. Social sign-in is simulated. No real emails, payments, or money transfers. Use fictional information only.</p>
     </div>
-
-    <div style="display:flex;gap:8px;background:var(--line);padding:5px;border-radius:13px;margin-bottom:20px">
-      <button class="btn" id="auth-signin" style="flex:1;padding:11px;background:var(--brand);color:white">Sign in</button>
-      <button class="btn ghost" id="auth-create" style="flex:1;padding:11px">Create account</button>
-    </div>
-
-    <div class="field">
-      <label for="a-email">Fictional email address</label>
-      <input id="a-email" type="email" autocomplete="off" placeholder="demo@example.com">
-    </div>
-
-    <button class="btn" id="a-go" style="margin-top:8px">Continue with demo</button>
-
-    <div style="display:flex;align-items:center;gap:12px;margin:22px 0;color:var(--muted)">
-      <div style="height:1px;background:var(--line);flex:1"></div>
-      <span class="note">OR</span>
-      <div style="height:1px;background:var(--line);flex:1"></div>
-    </div>
-
-    <button class="btn ghost" id="a-google" type="button">
-      <span style="font-weight:800;margin-right:8px">G</span>
-      Try simulated Google option
-    </button>
-
-    <div class="card" style="margin-top:20px">
-      <div style="font-weight:700;font-size:13px;margin-bottom:5px">Demo mode only</div>
-      <p class="note">No real Google sign-in, emails, payments, or money transfers. Use fictional information only. A temporary six-digit code will appear on screen.</p>
-    </div>
-  </div>
-</div>`;
+  </div>`;
 }
-
 function bindAuth() {
-  let mode = "signin";
+  let mode = "create";
 
   function setMode(next) {
     mode = next;
     const creating = mode === "create";
-    $("#auth-title").textContent = creating ? "Create your demo account" : "Welcome back";
-    $("#auth-description").textContent = creating
-      ? "Try Homeward with a fictional demo account."
-      : "Sign in to explore your demo account.";
-    $("#a-go").textContent = creating ? "Create demo account" : "Continue with demo";
-    $("#auth-signin").className = creating ? "btn ghost" : "btn";
-    $("#auth-create").className = creating ? "btn" : "btn ghost";
-    $("#auth-signin").style.background = creating ? "var(--card)" : "var(--brand)";
-    $("#auth-signin").style.color = creating ? "var(--ink)" : "#fff";
-    $("#auth-create").style.background = creating ? "var(--brand)" : "var(--card)";
-    $("#auth-create").style.color = creating ? "#fff" : "var(--ink)";
+
+    $("#auth-title").textContent = creating
+      ? "Create your profile"
+      : "Welcome back";
+
+    $("#auth-description").innerHTML = creating
+      ? 'Already have a profile? <button class="auth-switch" id="auth-signin">Sign in</button>'
+      : 'New to Homeward? <button class="auth-switch" id="auth-signin">Create a profile</button>';
+
+    $("#a-go").textContent = "Continue";
+    $("#auth-signin").onclick = () => setMode(creating ? "signin" : "create");
   }
 
-  $("#auth-signin").onclick = () => setMode("signin");
-  $("#auth-create").onclick = () => setMode("create");
+  setMode("create");
 
   async function startDemo(email, button) {
     await guarded(button, async () => {
@@ -205,9 +189,15 @@ function bindAuth() {
   };
 
   $("#a-google").onclick = () => {
-    const email = `demo.${Date.now()}@example.com`;
+    const email = `demo.google.${Date.now()}@example.com`;
     $("#a-email").value = email;
     startDemo(email, $("#a-google"));
+  };
+
+  $("#a-apple").onclick = () => {
+    const email = `demo.apple.${Date.now()}@example.com`;
+    $("#a-email").value = email;
+    startDemo(email, $("#a-apple"));
   };
 }
 /* ---------- Home ---------- */

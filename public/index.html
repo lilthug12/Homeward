@@ -141,6 +141,68 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 @media(min-width:800px){
   .dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 }
+
+/* Simple Homeward authentication */
+.auth {
+  min-height: calc(100vh - 32px);
+  padding: 34px 28px;
+  background: #fff;
+  color: #17212d;
+}
+.auth .hero-art { display: none; }
+.auth .auth-brand {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 28px;
+}
+.auth .auth-brand .logo i { background: #2d425e; }
+.auth .auth-heading { text-align: center; margin-bottom: 38px; }
+.auth .auth-heading h1 { font-size: 23px; color: #17212d; }
+.auth .auth-heading p { color: #334155; font-size: 14px; }
+.auth .field { margin-bottom: 12px; }
+.auth .field label { color: #344c6a; font-size: 14px; }
+.auth .field input {
+  background: #fff;
+  border: 2px solid #344c6a;
+  border-radius: 9px;
+  min-height: 54px;
+}
+.auth .btn { background: #2d425e; border-radius: 30px; min-height: 52px; }
+.auth .auth-switch {
+  color: #2d425e;
+  text-decoration: underline;
+  font-weight: 700;
+}
+.auth .auth-social {
+  background: #fff;
+  color: #17212d;
+  border: 2px solid #344c6a;
+  border-radius: 30px;
+  min-height: 52px;
+}
+.auth .auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0;
+  color: #17212d;
+  font-size: 12px;
+  font-weight: 700;
+}
+.auth .auth-divider::before,
+.auth .auth-divider::after {
+  content: "";
+  height: 1px;
+  background: #aaa;
+  flex: 1;
+}
+.auth .auth-footnote {
+  color: #64748b;
+  font-size: 11px;
+  text-align: center;
+  margin-top: 20px;
+}
+
 </style>
 </head>
 <body>
