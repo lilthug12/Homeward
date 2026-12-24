@@ -1,4 +1,6 @@
 const { Pool } = require("pg");
+const fs = require("fs");
+const path = require("path");
 
 const TABLES = {
   users: "users",
@@ -17,7 +19,15 @@ const pool = new Pool({
   max: 5,
   connectionTimeoutMillis: 10000,
   ...(process.env.NODE_ENV === "production"
-    ? { ssl: { rejectUnauthorized: false } }
+    ? {
+        ssl: {
+          ca: fs.readFileSync(
+            path.join(__dirname, "..", "certs", "railway-postgres-root.crt"),
+            "utf8"
+          ),
+          rejectUnauthorized: true,
+        },
+      }
     : {}),
 });
 

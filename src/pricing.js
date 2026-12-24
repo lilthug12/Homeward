@@ -41,7 +41,14 @@ const PROMOS = { WELCOME10: 10 };
 
 // Your FX margin: the customer rate is the mid-market rate minus this spread.
 // This (plus fees) is how remittance companies make money.
-const FX_MARGIN = Number(process.env.FX_MARGIN || 0.005);
+const rawFxMargin = process.env.FX_MARGIN;
+const FX_MARGIN = rawFxMargin === undefined || rawFxMargin === ""
+  ? 0.005
+  : Number(rawFxMargin);
+
+if (!Number.isFinite(FX_MARGIN) || FX_MARGIN < 0 || FX_MARGIN >= 1) {
+  throw new Error("FX_MARGIN must be a number greater than or equal to 0 and less than 1");
+}
 
 // Swap this for a real FX feed (e.g. your payout partner's rate API) in production.
 function midRate(code) {
@@ -68,11 +75,17 @@ function quote({ amount, country, method, promo }, { firstFree }) {
   const c = COUNTRIES[country];
   if (!c) throw bad("Unsupported destination country");
   if (!c.methods.includes(method)) throw bad("That delivery method isn't available for " + c.name);
-  const amt = Math.round(Number(amount) * 100) / 100;
-  if (!Number.isFinite(amt) || amt < MIN_SEND) throw bad(`Minimum send is $${MIN_SEND}`);
+  if (typeof amount !== "number" || !Number.isFinite(amount)) {
+    throw bad("Amount must be a valid number");
+  }
+  const amt = Math.round(amount * 100) / 100;
+  if (amt < MIN_SEND) throw bad(`Minimum send is $${MIN_SEND}`);
   if (amt > LIMITS[2].day) throw bad("Amount exceeds the maximum single transfer");
 
   let fee = transferFee(amt, method, firstFree);
+  if (promo !== undefined && promo !== null && typeof promo !== "string") {
+    throw bad("Invalid promo code");
+  }
   const promoCode = (promo || "").trim().toUpperCase();
   const promoValue = PROMOS[promoCode] || 0;
   fee = Math.max(0, fee - promoValue);

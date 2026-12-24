@@ -1,9 +1,9 @@
 .env
-.env.local
+.env.*
+!.env.example
 db.json
 data/
 node_modules/
 *.log
 .DS_Store
 npm-debug.log*
-t.userId

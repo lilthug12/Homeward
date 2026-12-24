@@ -15,10 +15,14 @@ const http = require("http");
 const crypto = require("crypto");
 const db = require("./src/db");
 const pricing = require("./src/pricing");
+const { getClientIp } = require("./src/client-ip");
+
 const { provider: payouts } = require("./src/payouts");
 
 const PORT = Number(process.env.PORT || 3000);
 const PROD = process.env.NODE_ENV === "production";
+const { isDemoAuthEnabled } = require("./src/auth-config");
+const DEMO_AUTH_ENABLED = isDemoAuthEnabled();
 const MODE = "mock"; // Demo-only mode.
 
 // ---------------- helpers ----------------
@@ -26,8 +30,29 @@ const id = (p) => p + crypto.randomBytes(6).toString("hex");
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const httpErr = (status, message) => Object.assign(new Error(message), { status });
 
+function securityLog(event, status) {
+  console.warn(JSON.stringify({
+    type: "security_event",
+    event,
+    status,
+    timestamp: new Date().toISOString(),
+  }));
+}
+
+function isDuplicateEmailError(err) {
+  return err.code === "23505" && err.constraint === "users_email_unique";
+}
+
 function send(res, status, body, headers = {}) {
-  res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
+  res.writeHead(status, {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+    ...(PROD ? { "Strict-Transport-Security": "max-age=31536000" } : {}),
+    ...headers
+  });
   res.end(JSON.stringify(body));
 }
 
@@ -45,13 +70,26 @@ function readBody(req, limit = 100_000) {
 }
 
 function cookies(req) {
-  return Object.fromEntries((req.headers.cookie || "").split(";").filter(Boolean).map((c) => {
-    const i = c.indexOf("=");
-    return [c.slice(0, i).trim(), decodeURIComponent(c.slice(i + 1).trim())];
-  }));
+  const result = {};
+  for (const part of (req.headers.cookie || "").split(";")) {
+    const i = part.indexOf("=");
+    if (i <= 0) continue;
+
+    const key = part.slice(0, i).trim();
+    const value = part.slice(i + 1).trim();
+    if (!key) continue;
+
+    try {
+      result[key] = decodeURIComponent(value);
+    } catch {
+      continue;
+    }
+  }
+  return result;
 }
 
 async function currentUser(req) {
+  if (!DEMO_AUTH_ENABLED) return null;
   const token = cookies(req).hw_session;
   if (!token) return null;
   const sessionId = sha(token);
@@ -71,12 +109,23 @@ async function requireUser(req) {
 
 const hits = new Map();
 function rateLimit(req, bucket, max, windowMs) {
-  const key = bucket + ":" + (req.socket.remoteAddress || "");
+  const key = bucket + ":" + getClientIp(req, PROD);
   const now = Date.now();
+
+  for (const [storedKey, timestamps] of hits) {
+    const active = timestamps.filter((t) => now - t < windowMs);
+    if (active.length) hits.set(storedKey, active);
+    else hits.delete(storedKey);
+  }
+
   const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
   arr.push(now);
   hits.set(key, arr);
-  if (arr.length > max) throw httpErr(429, "Too many attempts. Try again shortly.");
+
+  if (arr.length > max) {
+    securityLog("rate_limit_exceeded", 429);
+    throw httpErr(429, "Too many attempts. Try again shortly.");
+  }
 }
 
 const mask = (acc) => (acc ? "••" + String(acc).replace(/\D/g, "").slice(-4) : "");
@@ -166,10 +215,18 @@ route("GET", "/api/config", async () => ({
 }));
 
 route("POST", "/api/auth/start", async ({ req, body }) => {
+  if (!DEMO_AUTH_ENABLED) throw httpErr(503, "Demo sign-in is disabled");
   rateLimit(req, "otp", 5, 10 * 60e3);
-  const name = String(body.name || "").trim().slice(0, 80);
-  const email = String(body.email || "").trim().toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(email)) throw httpErr(400, "Enter a valid email");
+  if (body.name !== undefined && typeof body.name !== "string") {
+    throw httpErr(400, "Name must be text");
+  }
+  if (typeof body.email !== "string") throw httpErr(400, "Enter a valid email");
+
+  const name = (body.name || "").trim().slice(0, 80);
+  const email = body.email.trim().toLowerCase();
+  if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+    throw httpErr(400, "Enter a valid email");
+  }
 
   let user = await db.findByField("users", "email", email);
   if (!user) {
@@ -178,7 +235,13 @@ route("POST", "/api/auth/start", async ({ req, body }) => {
       id: id("u_"), name, email, phone: "", kycLevel: 0, firstFree: true, created: Date.now(),
       referral: "HOME-" + crypto.randomBytes(3).toString("hex").toUpperCase(),
     };
-    await db.put("users", user.id, user);
+    try {
+      await db.put("users", user.id, user);
+    } catch (err) {
+      if (!isDuplicateEmailError(err)) throw err;
+      user = await db.findByField("users", "email", email);
+      if (!user) throw err;
+    }
   }
 
   const code = String(crypto.randomInt(100000, 1000000));
@@ -188,13 +251,20 @@ route("POST", "/api/auth/start", async ({ req, body }) => {
     attempts: 0,
   });
 
-  console.log(`[DEMO SIGN-IN] Temporary code generated for ${email}: ${code}`);
   return { ok: true, devCode: code, channel: "demo" };
 });
 
 route("POST", "/api/auth/verify", async ({ req, body, res }) => {
+  if (!DEMO_AUTH_ENABLED) throw httpErr(503, "Demo sign-in is disabled");
   rateLimit(req, "verify", 10, 10 * 60e3);
-  const email = String(body.email || "").trim().toLowerCase();
+  if (typeof body.email !== "string" || body.email.trim().length > 254) {
+    throw httpErr(400, "Enter a valid email");
+  }
+  if (typeof body.code !== "string" || !/^\d{6}$/.test(body.code)) {
+    throw httpErr(400, "Enter a valid six-digit code");
+  }
+
+  const email = body.email.trim().toLowerCase();
   const otp = await db.get("otps", email);
 
   if (!otp || otp.expires < Date.now()) {
@@ -204,11 +274,13 @@ route("POST", "/api/auth/verify", async ({ req, body, res }) => {
   otp.attempts += 1;
   if (otp.attempts > 5) {
     await db.remove("otps", email);
+    securityLog("otp_attempt_limit_exceeded", 429);
     throw httpErr(429, "Too many attempts. Request a new code.");
   }
 
   if (sha(String(body.code || "") + email) !== otp.hash) {
     await db.put("otps", email, otp);
+    securityLog("otp_verification_failed", 400);
     throw httpErr(400, "Incorrect code");
   }
 
@@ -229,7 +301,7 @@ route("POST", "/api/auth/verify", async ({ req, body, res }) => {
 route("POST", "/api/auth/logout", async ({ req, res }) => {
   const token = cookies(req).hw_session;
   if (token) await db.remove("sessions", sha(token));
-  res.setHeader("Set-Cookie", "hw_session=; HttpOnly; Path=/; Max-Age=0");
+  res.setHeader("Set-Cookie", `hw_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${PROD ? "; Secure" : ""}`);
   return { ok: true };
 });
 
@@ -259,6 +331,11 @@ route("POST", "/api/quote", async ({ req, body }) => {
 
 route("POST", "/api/recipients", async ({ req, body }) => {
   const user = await requireUser(req);
+
+  if (typeof body.country !== "string" || typeof body.method !== "string") {
+    throw httpErr(400, "Country and delivery method are required");
+  }
+
   const c = pricing.COUNTRIES[body.country];
 
   if (!c) throw httpErr(400, "Unsupported country");
@@ -300,7 +377,14 @@ route("POST", "/api/transfers", async ({ req, body }) => {
     throw httpErr(403, "Complete demo verification first");
   }
 
-  const key = String(body.idempotencyKey || "");
+  if (body.idempotencyKey !== undefined &&
+      (typeof body.idempotencyKey !== "string" ||
+       body.idempotencyKey.length > 100 ||
+       (body.idempotencyKey !== "" && !/^[A-Za-z0-9_-]+$/.test(body.idempotencyKey)))) {
+    throw httpErr(400, "Invalid idempotency key");
+  }
+
+  const key = body.idempotencyKey || "";
   if (key) {
     const existing = (await db.list("transfers")).find(
       t => t.userId === user.id && t.idempotencyKey === key
@@ -405,7 +489,7 @@ const PUBLIC = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self'",
   "frame-src 'none'",
   "connect-src 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
@@ -414,14 +498,35 @@ const CSP = [
 ].join("; ");
 
 function serveStatic(req, res, pathname) {
-  let file = path.normalize(path.join(PUBLIC, pathname === "/" ? "index.html" : pathname));
-  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
-  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, "index.html");
+  const root = fs.realpathSync(PUBLIC);
+  const requested = path.resolve(root, "." + (pathname === "/" ? "/index.html" : pathname));
+  const relative = path.relative(root, requested);
+
+  if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
+    res.writeHead(403);
+    return res.end();
+  }
+
+  let file = requested;
+  try {
+    file = fs.realpathSync(requested);
+    const resolvedRelative = path.relative(root, file);
+    if (resolvedRelative === ".." || resolvedRelative.startsWith(".." + path.sep) || path.isAbsolute(resolvedRelative)) {
+      res.writeHead(403);
+      return res.end();
+    }
+    if (fs.statSync(file).isDirectory()) file = path.join(root, "index.html");
+  } catch {
+    file = path.join(root, "index.html");
+  }
+
   res.writeHead(200, {
     "Content-Type": TYPES[path.extname(file)] || "application/octet-stream",
     "Content-Security-Policy": CSP,
     "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
     "Referrer-Policy": "same-origin",
+    ...(PROD ? { "Strict-Transport-Security": "max-age=31536000" } : {}),
   });
   fs.createReadStream(file).pipe(res);
 }
@@ -433,7 +538,20 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method !== "GET") {
     const origin = req.headers.origin;
-    if (origin && new URL(origin).host !== req.headers.host) return send(res, 403, { error: "Bad origin" });
+
+    try {
+      if (typeof origin !== "string") throw new Error("Missing origin");
+
+      const parsedOrigin = new URL(origin);
+      if (parsedOrigin.host !== req.headers.host ||
+          !["http:", "https:"].includes(parsedOrigin.protocol) ||
+          parsedOrigin.origin !== origin) {
+        throw new Error("Invalid origin");
+      }
+    } catch {
+      securityLog("request_origin_rejected", 403);
+      return send(res, 403, { error: "Bad origin" });
+    }
   }
 
   for (const r of routes) {
@@ -444,6 +562,9 @@ const server = http.createServer(async (req, res) => {
       let body = {};
       if (raw) {
         try { body = JSON.parse(raw); } catch { throw httpErr(400, "Invalid JSON"); }
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+          throw httpErr(400, "JSON body must be an object");
+        }
       }
       const out = await r.handler({ req, res, body, raw, params: m.groups || {}, query: url.searchParams });
       return send(res, 200, out);

@@ -58,7 +58,7 @@ test("rejects a delivery method unavailable in the destination", () => {
 });
 
 test("rejects amounts below the minimum or that are not numbers", () => {
-  for (const amount of [0, 0.5, "not-a-number"]) {
+  for (const amount of [0, 0.5, "not-a-number", "50", true, false, [], {}]) {
     assert.throws(
       () => quote(
         { amount, country: "KE", method: "mobile" },
@@ -77,4 +77,16 @@ test("rejects an amount above the maximum single transfer", () => {
     ),
     { status: 400 }
   );
+});
+
+test("rejects promo codes that are not strings", () => {
+  for (const promo of [123, {}, [], true]) {
+    assert.throws(
+      () => quote(
+        { amount: 50, country: "KE", method: "mobile", promo },
+        { firstFree: false }
+      ),
+      { status: 400, message: "Invalid promo code" }
+    );
+  }
 });
