@@ -570,8 +570,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, out);
     } catch (e) {
       const status = e.status || 500;
-      if (status >= 500) console.error(e);
-      return send(res, status, { error: status >= 500 ? "Something went wrong" : e.message });
+      if (status >= 500 && status !== 503) console.error(e);
+      return send(res, status, {
+        error: status === 503 ? e.message : status >= 500 ? "Something went wrong" : e.message
+      });
     }
   }
   send(res, 404, { error: "Not found" });
